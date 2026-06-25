@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>大盘星图</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Top nav -->
+  <div class="nav-bar">
+    <div class="nav-left">
+      <span class="logo">📈 大盘星图</span>
+      <a href="/sectors.html" style="color:#5b9bd5;text-decoration:none;margin-left:16px;font-size:13px">板块涨跌统计</a>
+    </div>
+    <div class="nav-right">
+      <span id="status">加载中...</span>
+    </div>
+  </div>
+
+  <!-- Market tabs -->
+  <div class="tabs-bar">
+    <button class="market-tab active" data-key="all">沪深京A股</button>
+    <button class="market-tab" data-key="sh">上证A股</button>
+    <button class="market-tab" data-key="sz">深证A股</button>
+    <button class="market-tab" data-key="bj">北证A股</button>
+    <button class="market-tab" data-key="kcb">科创板</button>
+    <button class="market-tab" data-key="cyb">创业板</button>
+    <button class="market-tab" data-key="hs300">沪深300</button>
+    <button class="market-tab" data-key="zz500">中证500</button>
+    <button class="market-tab" data-key="zz1000">中证1000</button>
+  </div>
+
+  <!-- Main area -->
+  <div class="main-area">
+    <!-- Left controls -->
+    <div class="controls-panel">
+      <!-- Color metric -->
+      <div class="ctrl-group">
+        <div class="ctrl-label">色彩代表</div>
+        <div class="dropdown" id="color-select">
+          <div class="dd-selected"><span>涨跌幅</span> ▾</div>
+          <div class="dd-options">
+            <div class="dd-option selected" data-value="change">涨跌幅</div>
+            <div class="dd-option" data-value="change3d">涨跌幅3日</div>
+            <div class="dd-option" data-value="change5d">涨跌幅5日</div>
+            <div class="dd-option" data-value="change10d">涨跌幅10日</div>
+            <div class="dd-option" data-value="change20d">涨跌幅20日</div>
+            <div class="dd-option" data-value="change60d">涨跌幅60日</div>
+            <div class="dd-option" data-value="changeYtd">涨跌幅年初至今</div>
+            <div class="dd-option" data-value="mainFund">主力净占比</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Size metric -->
+      <div class="ctrl-group">
+        <div class="ctrl-label">面积代表</div>
+        <div class="dropdown" id="size-select">
+          <div class="dd-selected"><span>流通市值</span> ▾</div>
+          <div class="dd-options">
+            <div class="dd-option selected" data-value="floatCap">流通市值</div>
+            <div class="dd-option" data-value="totalCap">总市值</div>
+            <div class="dd-option" data-value="turnover">成交额</div>
+            <div class="dd-option" data-value="volumeRatio">量比</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sector level -->
+      <div class="ctrl-group">
+        <div class="ctrl-label">板块选择</div>
+        <div class="dropdown" id="sector-level-select">
+          <div class="dd-selected"><span>东财一级行业</span> ▾</div>
+          <div class="dd-options">
+            <div class="dd-option selected" data-value="1">东财一级行业</div>
+            <div class="dd-option" data-value="2">东财二级行业</div>
+            <div class="dd-option" data-value="3">东财三级行业</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div id="canvas-container" class="canvas-container">
+      <canvas id="treemap-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottom-bar">
+    <div id="stats-bar" class="stats-bar">
+      上涨 <span class="up">-</span>
+      平盘 <span class="flat">-</span>
+      下跌 <span class="down">-</span>
+      成交额 <span class="turnover">-</span>
+    </div>
+    <div class="legend-bar">
+      <span class="legend-label">跌停</span>
+      <div class="legend-gradient"></div>
+      <span class="legend-label">涨停</span>
+      <div class="legend-ticks">
+        <span>-7</span><span>-5</span><span>-3</span><span>-1</span><span class="zero">0</span><span>1</span><span>3</span><span>5</span><span>7</span>
+      </div>
+    </div>
+
+    <!-- Date/Time selector -->
+    <div class="datetime-selector">
+      <input type="date" id="date-picker" class="date-input" />
+      <div class="time-buttons" id="time-buttons">
+        <button class="time-btn" data-time="0930">09:30</button>
+        <button class="time-btn" data-time="1000">10:00</button>
+        <button class="time-btn" data-time="1030">10:30</button>
+        <button class="time-btn" data-time="1100">11:00/13:30</button>
+        <button class="time-btn" data-time="1400">14:00</button>
+        <button class="time-btn" data-time="1430">14:30</button>
+        <button class="time-btn active" data-time="1500">15:00</button>
+      </div>
+    </div>
+    <div class="zoom-controls">
+      <button id="btn-zoom-in" title="放大">＋</button>
+      <button id="btn-zoom-out" title="缩小">－</button>
+      <button id="btn-fullscreen" title="全屏">⛶</button>
+    </div>
+  </div>
+
+  <!-- Tooltip -->
+  <div id="tooltip" class="tooltip" style="display:none;"></div>
+
+  <script src="libs/d3.v5.min.js"></script>
+  <script src="libs/crypto-js.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>板块涨跌统计</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="nav-bar">
+    <div class="nav-left">
+      <a href="/" class="logo" style="text-decoration:none">📈 大盘星图</a>
+      <span style="color:#555;margin:0 8px">|</span>
+      <span class="logo" style="color:#5b9bd5">板块涨跌统计</span>
+    </div>
+    <div class="nav-right">
+      <span id="status">加载中...</span>
+    </div>
+  </div>
+
+  <div class="tabs-bar">
+    <div class="ctrl-group" style="display:flex;align-items:center;gap:8px;margin:0">
+      <span style="color:#888;font-size:12px">板块级别</span>
+      <button class="market-tab active" data-level="1">一级行业</button>
+      <button class="market-tab" data-level="2">二级行业</button>
+      <button class="market-tab" data-level="3">三级行业</button>
+      <span style="color:#444;margin:0 4px">|</span>
+      <button class="market-tab" id="btn-15day">近15日做多</button>
+    </div>
+    <div style="flex:1"></div>
+    <div class="datetime-selector" style="display:flex;align-items:center;gap:8px">
+      <input type="date" id="date-picker" class="date-input" />
+      <div class="time-buttons" id="time-buttons">
+        <button class="time-btn" data-time="0930">09:30</button>
+        <button class="time-btn" data-time="1000">10:00</button>
+        <button class="time-btn" data-time="1030">10:30</button>
+        <button class="time-btn" data-time="1100">11:00</button>
+        <button class="time-btn" data-time="1400">14:00</button>
+        <button class="time-btn" data-time="1430">14:30</button>
+        <button class="time-btn active" data-time="1500">15:00</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sectors-container">
+    <table class="sectors-table">
+      <thead>
+        <tr>
+          <th class="sortable" data-col="rank">#</th>
+          <th class="sortable" data-col="name">板块</th>
+          <th class="sortable" data-col="total">总数</th>
+          <th class="sortable" data-col="up">上涨</th>
+          <th class="sortable" data-col="flat">平盘</th>
+          <th class="sortable" data-col="down">下跌</th>
+          <th class="sortable" data-col="risePct">上涨占比</th>
+          <th class="sortable" data-col="avgChange">平均涨跌</th>
+          <th style="min-width:200px">涨跌分布</th>
+        </tr>
+      </thead>
+      <tbody id="sector-body"></tbody>
+    </table>
+  </div>
+
+  <script src="libs/d3.v5.min.js"></script>
+  <script src="libs/crypto-js.min.js"></script>
+  <script type="module" src="js/sectors.js"></script>
+</body>
+</html>

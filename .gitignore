@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Claude Code
+.claude/
+
+# Superpowers brainstorm sessions
+.superpowers/
+
+# Design docs (local only)
+docs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+*.swp
