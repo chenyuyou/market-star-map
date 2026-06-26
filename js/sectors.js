@@ -12,6 +12,8 @@ let isLoading15 = false;
 let day15Stats = null;
 let day15StatsCacheKey = '';
 
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
 const _now = new Date();
 const _dateStr = _now.getFullYear() + String(_now.getMonth() + 1).padStart(2, '0') + String(_now.getDate()).padStart(2, '0');
 let currentDate = _dateStr;
@@ -90,7 +92,13 @@ async function init() {
       document.querySelector('[data-level].active')?.classList.remove('active');
       btn.classList.add('active');
       sectorLevel = Number(btn.dataset.level);
-      renderTable();
+      if (show15Day) {
+        day15Stats = null;
+        day15StatsCacheKey = '';
+        load15DayStats();
+      } else {
+        renderTable();
+      }
     });
   });
 
@@ -190,9 +198,9 @@ function renderTable() {
       const badge = s.rise15Days >= 10 ? 'badge-strong' : s.rise15Days >= 7 ? 'badge-mid' : 'badge-weak';
       day15Cell = `<td class="col-15day"><span class="badge ${badge}">${s.rise15Days}/${s.total15Days}</span></td>`;
     }
-    return `<tr class="sector-row" data-sector="${s.name}">
+    return `<tr class="sector-row" data-sector="${esc(s.name)}">
       <td class="rank">${i + 1}</td>
-      <td class="sector-name"><span class="expand-arrow">▸</span> ${s.name}</td>
+      <td class="sector-name"><span class="expand-arrow">▸</span> ${esc(s.name)}</td>
       <td>${s.total}</td>
       <td class="up">${s.up}</td>
       <td class="flat">${s.flat}</td>
@@ -246,8 +254,8 @@ function renderTable() {
           <tbody>${stocks.map(s => {
             const cls = s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : '';
             return `<tr>
-              <td class="stock-code">${s.code}</td>
-              <td class="stock-name">${s.name}</td>
+              <td class="stock-code">${esc(s.code)}</td>
+              <td class="stock-name">${esc(s.name)}</td>
               <td>${s.price.toFixed(2)}</td>
               <td class="${cls}">${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2)}%</td>
               <td class="${cls}">${s.changeAmt >= 0 ? '+' : ''}${s.changeAmt.toFixed(2)}</td>

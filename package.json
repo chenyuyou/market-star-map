@@ -1,0 +1,11 @@
+{
+  "name": "market-star-map",
+  "version": "1.0.0",
+  "description": "A股热力图可视化 - 复刻东方财富热力图",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["stock", "heatmap", "A股", "eastmoney"],
+  "license": "MIT"
+}

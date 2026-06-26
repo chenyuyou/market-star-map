@@ -4,6 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = 3000;
+const MAX_PROXY_BODY = 50 * 1024 * 1024; // 50MB limit for proxy responses
+
+function isValidDate(s) { return /^\d{8}$/.test(s); }
+function isValidTime(s) { return /^\d{4}$/.test(s); }
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -28,7 +32,17 @@ function proxyGet(targetUrl, req, res) {
   };
   const proxyReq = https.request(options, (proxyRes) => {
     let body = '';
-    proxyRes.on('data', chunk => body += chunk);
+    let totalLen = 0;
+    proxyRes.on('data', chunk => {
+      totalLen += chunk.length;
+      if (totalLen > MAX_PROXY_BODY) {
+        proxyRes.destroy();
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Response too large' }));
+        return;
+      }
+      body += chunk;
+    });
     proxyRes.on('end', () => {
       // Strip JSONP wrapper if present
       const match = body.match(/^\w+\(([\s\S]+)\);?\s*$/);
@@ -62,6 +76,11 @@ http.createServer((req, res) => {
     const params = new URLSearchParams(qs);
     const date = params.get('date') || '20260625';
     const time = params.get('time') || '1500';
+    if (!isValidDate(date) || !isValidTime(time)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid date/time' }));
+      return;
+    }
     // Fetch mcode
     const mcodeReq = https.request({
       hostname: 'quote.eastmoney.com',
@@ -116,6 +135,11 @@ http.createServer((req, res) => {
     const parts = urlPath.split('/');
     const date = parts[3] || '20260625';
     const time = parts[4] || '1500';
+    if (!isValidDate(date) || !isValidTime(time)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid date/time' }));
+      return;
+    }
     const mcodeReq = https.request({
       hostname: 'quote.eastmoney.com',
       port: 443,
@@ -185,8 +209,11 @@ http.createServer((req, res) => {
   }
 
   // Static files
-  let filePath = urlPath === '/' ? '/index.html' : urlPath;
-  filePath = path.join(__dirname, filePath);
+  let filePath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '');
+  filePath = path.resolve(__dirname, filePath);
+  if (!filePath.startsWith(__dirname)) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
   const ext = path.extname(filePath);
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not Found'); return; }

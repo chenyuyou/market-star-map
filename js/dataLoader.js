@@ -9,6 +9,7 @@ let historyDecryptKeyCache = new Map();
 async function ensureCurrentDecryptKey() {
   if (currentDecryptKey) return;
   const res = await fetch(`${PROXY}/api/getdecryptkey`);
+  if (!res.ok) throw new Error('获取解密密钥失败');
   const info = await res.json();
   currentDecryptKey = (info.datas || '') + (info.mcodeSuffix || '');
 }
@@ -18,6 +19,7 @@ async function getHistoryDecryptKey(date, time) {
   const cacheKey = `${date}_${time}`;
   if (historyDecryptKeyCache.has(cacheKey)) return historyDecryptKeyCache.get(cacheKey);
   const res = await fetch(`${PROXY}/api/getdecryptkey_history/${date}/${time}`);
+  if (!res.ok) throw new Error('获取历史解密密钥失败');
   const info = await res.json();
   const key = (info.datas || '') + (info.mcodeSuffix || '');
   historyDecryptKeyCache.set(cacheKey, key);
@@ -84,6 +86,7 @@ export async function loadQuoteData(date, time) {
   }
 
   const res = await fetch(dataUrl);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   const rows = json.data || json.result?.data?.data || [];
 
@@ -97,6 +100,8 @@ export async function loadQuoteData(date, time) {
 
   // Current day field mapping (pipe-delimited):
   //   [0]=market, [1]=code, [2]=changeAmt(分), [3]=changePct(bps),
+  //   [4]=change3d(bps), [5]=change5d(bps), [6]=change10d(bps),
+  //   [7]=change20d(bps), [8]=change60d(bps), [9]=changeYtd(bps),
   //   [10]=turnover(yuan), [11]=hsl(bps), [12]=price(分),
   //   [13]=totalCap(百万元), [14]=floatCap(百万元), [15]=volumeRatio(bps)
   function parseCurrentRow(row) {
@@ -108,6 +113,12 @@ export async function loadQuoteData(date, time) {
       code: f[1], name: '', price,
       changePct: (+f[3] || 0) / 100,
       changeAmt: (+f[2] || 0) / 100,
+      change3d: (+f[4] || 0) / 100,
+      change5d: (+f[5] || 0) / 100,
+      change10d: (+f[6] || 0) / 100,
+      change20d: (+f[7] || 0) / 100,
+      change60d: (+f[8] || 0) / 100,
+      changeYtd: (+f[9] || 0) / 100,
       turnover: +f[10] || 0,
       hsl: (+f[11] || 0) / 100,
       volumeRatio: (+f[15] || 0) / 100,

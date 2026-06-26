@@ -26,7 +26,7 @@ async function init() {
   viewport = new Viewport(canvas.width, canvas.height);
   initTooltip();
 
-  interaction = new Interaction(canvas, viewport, onHover, onClick, () => render());
+  interaction = new Interaction(canvas, viewport, onHover, () => render());
 
   initControls({
     onMarketChange: (key) => { state.market = key; rebuildAndRender(); },
@@ -89,8 +89,6 @@ function onHover(wx, wy, sx, sy) {
   if (leaf?.data?.stock) showStockTooltip(leaf.data.stock, sx, sy);
   else hideTooltip();
 }
-
-function onClick() {}
 
 function resizeCanvas() {
   const c = document.getElementById('canvas-container');

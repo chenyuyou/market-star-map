@@ -3,6 +3,8 @@
 let tooltipEl = null;
 let hideTimer = null;
 
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
 export function initTooltip() {
   tooltipEl = document.getElementById('tooltip');
 }
@@ -13,14 +15,14 @@ export function showStockTooltip(stock, mx, my) {
   const p = stock.changePct ?? 0;
   const cls = p >= 0 ? 'up' : 'down';
   tooltipEl.innerHTML = `
-    <div class="tt-header">${stock.name} (${stock.code})</div>
+    <div class="tt-header">${esc(stock.name)} (${esc(stock.code)})</div>
     <div class="tt-row"><span>最新</span><span class="${cls}">${fmt(stock.price)}</span></div>
     <div class="tt-row"><span>涨跌幅</span><span class="${cls}">${p >= 0 ? '+' : ''}${p.toFixed(2)}%</span></div>
     <div class="tt-row"><span>涨跌额</span><span class="${cls}">${fmt(stock.changeAmt)}</span></div>
     <div class="tt-row"><span>成交额</span><span>${fmtTurnover(stock.turnover)}</span></div>
     <div class="tt-row"><span>总市值</span><span>${fmtCap(stock.totalCap)}</span></div>
     <div class="tt-row"><span>流通市值</span><span>${fmtCap(stock.floatCap)}</span></div>
-    <div class="tt-row"><span>所属行业</span><span>${stock.bk1?.name || '-'}</span></div>
+    <div class="tt-row"><span>所属行业</span><span>${esc(stock.bk1?.name || '-')}</span></div>
   `;
   position(mx, my);
   tooltipEl.style.display = 'block';
@@ -37,10 +39,10 @@ export function showSectorTooltip(sectorName, stocks, mx, my) {
   const rows = top.map(s => {
     const pct = s.changePct ?? 0;
     const c = pct >= 0 ? 'up' : 'down';
-    return `<div class="tt-stock"><span>${s.name}</span><span>${fmt(s.price)}</span><span class="${c}">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span></div>`;
+    return `<div class="tt-stock"><span>${esc(s.name)}</span><span>${fmt(s.price)}</span><span class="${c}">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span></div>`;
   }).join('');
   tooltipEl.innerHTML = `
-    <div class="tt-header">板块（${sectorName}）</div>
+    <div class="tt-header">板块（${esc(sectorName)}）</div>
     <div class="tt-stats">
       <span>个股 <b>${stocks.length}</b>只</span>
       <span>平盘 <b>${flat}</b></span>

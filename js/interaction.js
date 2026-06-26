@@ -1,17 +1,17 @@
 // interaction.js — 鼠标交互事件处理
 
 export class Interaction {
-  constructor(canvas, viewport, onHover, onClick, onZoom) {
+  constructor(canvas, viewport, onHover, onZoom) {
     this.canvas = canvas;
     this.viewport = viewport;
     this.onHover = onHover;
-    this.onClick = onClick;
     this.onZoom = onZoom;
 
     this.isDragging = false;
     this.dragStartX = 0;
     this.dragStartY = 0;
     this.hasMoved = false;
+    this._hoverRaf = 0;
 
     this._bindEvents();
   }
@@ -45,22 +45,20 @@ export class Interaction {
         this.onZoom();
       }
 
-      // Hover
-      const rect = this.canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const world = this.viewport.screenToWorld(mx, my);
-      this.onHover(world.x, world.y, e.clientX, e.clientY);
+      // Hover — throttle via requestAnimationFrame
+      if (!this._hoverRaf) {
+        this._hoverRaf = requestAnimationFrame(() => {
+          this._hoverRaf = 0;
+          const rect = this.canvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          const world = this.viewport.screenToWorld(mx, my);
+          this.onHover(world.x, world.y, e.clientX, e.clientY);
+        });
+      }
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (this.isDragging && !this.hasMoved) {
-        const rect = this.canvas.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-        const world = this.viewport.screenToWorld(mx, my);
-        this.onClick(world.x, world.y);
-      }
       this.isDragging = false;
     });
 
