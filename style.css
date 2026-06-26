@@ -240,6 +240,7 @@ body {
   box-shadow: 0 4px 20px rgba(0,0,0,0.6);
   pointer-events: none;
   font-size: 12px;
+  transition: left 0.08s ease-out, top 0.08s ease-out;
 }
 .tt-header {
   font-size: 13px;

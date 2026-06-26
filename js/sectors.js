@@ -185,7 +185,7 @@ function renderTable() {
     });
   }
 
-  expandedSector = null;
+  const prevExpanded = expandedSector;
   const tbody = document.getElementById('sector-body');
   tbody.innerHTML = sectors.map((s, i) => {
     const riseCls = s.risePct >= 60 ? 'hot' : s.risePct >= 45 ? 'warm' : s.risePct >= 30 ? 'neutral' : 'cold';
@@ -198,7 +198,8 @@ function renderTable() {
       const badge = s.rise15Days >= 10 ? 'badge-strong' : s.rise15Days >= 7 ? 'badge-mid' : 'badge-weak';
       day15Cell = `<td class="col-15day"><span class="badge ${badge}">${s.rise15Days}/${s.total15Days}</span></td>`;
     }
-    return `<tr class="sector-row" data-sector="${esc(s.name)}">
+    const expanded = s.name === prevExpanded ? ' expanded' : '';
+    return `<tr class="sector-row${expanded}" data-sector="${esc(s.name)}">
       <td class="rank">${i + 1}</td>
       <td class="sector-name"><span class="expand-arrow">▸</span> ${esc(s.name)}</td>
       <td>${s.total}</td>
@@ -215,6 +216,45 @@ function renderTable() {
       ${day15Cell}
     </tr>`;
   }).join('');
+
+  // Re-expand previously expanded sector
+  if (prevExpanded && currentGroups[prevExpanded]) {
+    const row = tbody.querySelector(`.sector-row[data-sector="${prevExpanded}"]`);
+    if (row) {
+      expandedSector = prevExpanded;
+      const stocks = currentGroups[prevExpanded] || [];
+      stocks.sort((a, b) => b.changePct - a.changePct);
+      const subRow = document.createElement('tr');
+      subRow.className = 'stock-sub-row';
+      subRow.dataset.sector = prevExpanded;
+      const colspan = row.cells.length;
+      const fmtAmt = (v) => v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(2) + '万' : v.toFixed(2);
+      subRow.innerHTML = `<td colspan="${colspan}"><div class="stock-sub-inner">
+        <table class="stock-sub-table">
+          <thead><tr>
+            <th style="width:60px">代码</th>
+            <th style="width:100px">名称</th>
+            <th style="width:80px">现价</th>
+            <th style="width:80px">涨跌幅</th>
+            <th style="width:80px">涨跌额</th>
+            <th style="width:110px">成交额</th>
+          </tr></thead>
+          <tbody>${stocks.map(s => {
+            const cls = s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : '';
+            return `<tr>
+              <td class="stock-code">${esc(s.code)}</td>
+              <td class="stock-name">${esc(s.name)}</td>
+              <td>${s.price.toFixed(2)}</td>
+              <td class="${cls}">${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2)}%</td>
+              <td class="${cls}">${s.changeAmt >= 0 ? '+' : ''}${s.changeAmt.toFixed(2)}</td>
+              <td>${fmtAmt(s.turnover)}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div></td>`;
+      row.after(subRow);
+    }
+  }
 
   tbody.querySelectorAll('.sector-row').forEach(row => {
     row.addEventListener('click', () => {
