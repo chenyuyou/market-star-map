@@ -30,6 +30,7 @@ async function getHistoryDecryptKey(date, time) {
 export async function loadBaseData() {
   if (baseData) return baseData;
   const res = await fetch(`${PROXY}/api/getquotebasedata?hash=`);
+  if (!res.ok) throw new Error('加载行业分类失败');
   const json = await res.json();
   if (!json.re) throw new Error('getquotebasedata failed');
 
@@ -65,12 +66,14 @@ export async function loadQuoteData(date, time) {
   }
   if (!time) time = '1500';
 
-  const cacheKey = `${date}_${time}`;
-  if (quoteDataCache.has(cacheKey)) return quoteDataCache.get(cacheKey);
-
   const today = new Date();
   const todayStr = today.getFullYear() + String(today.getMonth() + 1).padStart(2, '0') + String(today.getDate()).padStart(2, '0');
   const isLatest = date === todayStr && time === '1500';
+
+  // Today's latest snapshot is volatile: cache it for 60s only
+  const cacheKey = `${date}_${time}`;
+  const cached = quoteDataCache.get(cacheKey);
+  if (cached && (!cached.volatile || Date.now() - cached.ts < 60000)) return cached.stocks;
 
   const dataUrl = isLatest
     ? `${PROXY}/api/getquotedata?type=1&date=${date}&time=${time}`
@@ -156,7 +159,7 @@ export async function loadQuoteData(date, time) {
     if (stock) allStocks.push(stock);
   }
 
-  quoteDataCache.set(cacheKey, allStocks);
+  quoteDataCache.set(cacheKey, { stocks: allStocks, ts: Date.now(), volatile: isLatest });
   return allStocks;
 }
 
@@ -197,7 +200,13 @@ export function filterByMarket(stocks, marketKey) {
 
 export function getRecentWeekdays(n, fromDate) {
   const dates = [];
-  const d = fromDate ? new Date(fromDate) : new Date();
+  let d;
+  if (fromDate) {
+    const m = String(fromDate).match(/^(\d{4})-?(\d{2})-?(\d{2})$/);
+    d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+  } else {
+    d = new Date();
+  }
   while (dates.length < n) {
     const day = d.getDay();
     if (day !== 0 && day !== 6) {
@@ -224,8 +233,11 @@ export async function loadMultiDayQuoteData(dates, time, onProgress, onDayLoaded
         if (stocks.length > 0) results.set(d, stocks);
         loaded++;
         onProgress?.(loaded, dates.length);
-        onDayLoaded?.(d, stocks);
-      } catch (e) { loaded++; onProgress?.(loaded, dates.length); }
+        try { onDayLoaded?.(d, stocks); } catch (e) { console.error(e); }
+      } catch (e) {
+        loaded++;
+        onProgress?.(loaded, dates.length);
+      }
     });
     await Promise.all(promises);
   }

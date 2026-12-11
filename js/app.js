@@ -4,7 +4,7 @@ import { computeTreemap } from './treemapLayout.js';
 import { renderTreemap, hitTest } from './renderer.js';
 import { Viewport } from './viewport.js';
 import { Interaction } from './interaction.js';
-import { initTooltip, showStockTooltip, showSectorTooltip, hideTooltip } from './tooltip.js';
+import { initTooltip, showStockTooltip, hideTooltip } from './tooltip.js';
 import { initControls, updateStats } from './controls.js';
 
 let canvas, ctx, viewport, interaction;

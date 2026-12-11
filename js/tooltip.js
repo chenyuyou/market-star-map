@@ -28,34 +28,6 @@ export function showStockTooltip(stock, mx, my) {
   tooltipEl.style.display = 'block';
 }
 
-export function showSectorTooltip(sectorName, stocks, mx, my) {
-  if (!tooltipEl) return;
-  clearTimeout(hideTimer);
-  const up = stocks.filter(s => (s.changePct || 0) > 0).length;
-  const down = stocks.filter(s => (s.changePct || 0) < 0).length;
-  const flat = stocks.length - up - down;
-  const sorted = [...stocks].sort((a, b) => (b.changePct || 0) - (a.changePct || 0));
-  const top = sorted.slice(0, 8);
-  const rows = top.map(s => {
-    const pct = s.changePct ?? 0;
-    const c = pct >= 0 ? 'up' : 'down';
-    return `<div class="tt-stock"><span>${esc(s.name)}</span><span>${fmt(s.price)}</span><span class="${c}">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span></div>`;
-  }).join('');
-  tooltipEl.innerHTML = `
-    <div class="tt-header">板块（${esc(sectorName)}）</div>
-    <div class="tt-stats">
-      <span>个股 <b>${stocks.length}</b>只</span>
-      <span>平盘 <b>${flat}</b></span>
-      <span class="up">上涨 <b>${up}</b></span>
-      <span class="down">下跌 <b>${down}</b></span>
-    </div>
-    <div class="tt-stock-header"><span></span><span>最新</span><span>涨跌幅</span></div>
-    ${rows}
-  `;
-  position(mx, my);
-  tooltipEl.style.display = 'block';
-}
-
 export function hideTooltip() {
   if (!tooltipEl) return;
   hideTimer = setTimeout(() => { tooltipEl.style.display = 'none'; }, 80);

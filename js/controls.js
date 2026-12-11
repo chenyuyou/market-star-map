@@ -18,10 +18,11 @@ export function initControls(callbacks) {
   // Date picker
   const datePicker = document.getElementById('date-picker');
   if (datePicker) {
-    // Set default to today
+    // Set default to today (local time, not UTC)
     const today = new Date();
-    datePicker.value = today.toISOString().slice(0, 10);
-    datePicker.max = today.toISOString().slice(0, 10);
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    datePicker.value = todayStr;
+    datePicker.max = todayStr;
     datePicker.addEventListener('change', () => {
       callbacks.onDateChange?.(datePicker.value);
     });

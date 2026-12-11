@@ -11,6 +11,7 @@ let show15Day = false;
 let isLoading15 = false;
 let day15Stats = null;
 let day15StatsCacheKey = '';
+let day15LoadGen = 0;
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -20,6 +21,7 @@ let currentDate = _dateStr;
 let currentTime = '1500';
 
 async function load15DayStats() {
+  const gen = ++day15LoadGen;
   isLoading15 = true;
   show15Day = true;
   const btn = document.getElementById('btn-15day');
@@ -29,44 +31,62 @@ async function load15DayStats() {
   const cacheKey = `${currentDate}_${currentTime}_${sectorLevel}`;
   if (day15StatsCacheKey === cacheKey && day15Stats) {
     isLoading15 = false;
+    status.textContent = `${allStocks.length} 只股票`;
     renderTable();
     return;
   }
 
-  const dates = getRecentWeekdays(15);
-  day15Stats = new Map();
+  const dates = getRecentWeekdays(15, currentDate);
+  const stats = new Map();
 
-  const baseData = await loadBaseData();
-  await loadMultiDayQuoteData(dates, currentTime, (done, total) => {
-    status.textContent = `加载历史 ${done}/${total}...`;
-  }, (date, stocks) => {
-    const groups = {};
-    for (const s of stocks) {
-      const info = baseData.byCode.get(s.code);
-      if (info) {
-        s.bk1 = baseData.bk1[info.bk1Idx];
-        s.bk2 = baseData.bk2[info.bk2Idx];
-        s.bk3 = baseData.bk3[info.bk3Idx];
-        if (!s.name) s.name = info.name;
+  try {
+    const baseData = await loadBaseData();
+    if (gen !== day15LoadGen) return;
+    await loadMultiDayQuoteData(dates, currentTime, (done, total) => {
+      if (gen !== day15LoadGen) return;
+      status.textContent = `加载历史 ${done}/${total}...`;
+    }, (date, stocks) => {
+      if (gen !== day15LoadGen) return;
+      const groups = {};
+      for (const s of stocks) {
+        const info = baseData.byCode.get(s.code);
+        if (info) {
+          s.bk1 = baseData.bk1[info.bk1Idx];
+          s.bk2 = baseData.bk2[info.bk2Idx];
+          s.bk3 = baseData.bk3[info.bk3Idx];
+          if (!s.name) s.name = info.name;
+        }
+        const sector = (sectorLevel === 1 ? s.bk1 : sectorLevel === 2 ? s.bk2 : s.bk3)?.name || '未知';
+        if (!groups[sector]) groups[sector] = [];
+        groups[sector].push(s);
       }
-      const sector = (sectorLevel === 1 ? s.bk1 : sectorLevel === 2 ? s.bk2 : s.bk3)?.name || '未知';
-      if (!groups[sector]) groups[sector] = [];
-      groups[sector].push(s);
-    }
-    for (const [sector, sectorStocks] of Object.entries(groups)) {
-      const up = sectorStocks.filter(s => s.changePct > 0).length;
-      const ratio = up / sectorStocks.length;
-      if (!day15Stats.has(sector)) day15Stats.set(sector, { riseDays: 0, totalDays: 0 });
-      const st = day15Stats.get(sector);
-      st.totalDays++;
-      if (ratio >= 0.5) st.riseDays++;
-    }
-  });
+      for (const [sector, sectorStocks] of Object.entries(groups)) {
+        const up = sectorStocks.filter(s => s.changePct > 0).length;
+        const ratio = up / sectorStocks.length;
+        if (!stats.has(sector)) stats.set(sector, { riseDays: 0, totalDays: 0 });
+        const st = stats.get(sector);
+        st.totalDays++;
+        if (ratio >= 0.5) st.riseDays++;
+      }
+    });
+    if (gen !== day15LoadGen) return;
 
-  day15StatsCacheKey = cacheKey;
-  isLoading15 = false;
-  status.textContent = `${allStocks.length} 只股票`;
-  renderTable();
+    day15Stats = stats;
+    day15StatsCacheKey = cacheKey;
+    status.textContent = `${allStocks.length} 只股票`;
+    renderTable();
+  } catch (e) {
+    if (gen !== day15LoadGen) return;
+    console.error(e);
+    show15Day = false;
+    btn?.classList.remove('active');
+    document.getElementById('col-15day-head')?.remove();
+    document.querySelectorAll('.col-15day').forEach(el => el.remove());
+    status.textContent = '15日统计加载失败: ' + e.message;
+    renderTable();
+  } finally {
+    if (gen === day15LoadGen) isLoading15 = false;
+  }
 }
 
 async function init() {
@@ -136,10 +156,51 @@ async function loadData() {
     allStocks = mergeData(baseData, stocks);
     status.textContent = `${allStocks.length} 只股票`;
     renderTable();
+    if (show15Day) {
+      day15Stats = null;
+      day15StatsCacheKey = '';
+      load15DayStats();
+    }
   } catch (e) {
     status.textContent = '加载失败: ' + e.message;
     console.error(e);
   }
+}
+
+function buildSubRow(sectorName, stocks, colspan) {
+  const sorted = [...stocks].sort((a, b) => b.changePct - a.changePct);
+  const fmtAmt = (v) => v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(2) + '万' : v.toFixed(2);
+  const subRow = document.createElement('tr');
+  subRow.className = 'stock-sub-row';
+  subRow.dataset.sector = sectorName;
+  subRow.innerHTML = `<td colspan="${colspan}"><div class="stock-sub-inner">
+    <table class="stock-sub-table">
+      <thead><tr>
+        <th style="width:60px">代码</th>
+        <th style="width:100px">名称</th>
+        <th style="width:80px">现价</th>
+        <th style="width:80px">涨跌幅</th>
+        <th style="width:80px">涨跌额</th>
+        <th style="width:110px">成交额</th>
+      </tr></thead>
+      <tbody>${sorted.map(s => {
+        const cls = s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : '';
+        return `<tr>
+          <td class="stock-code">${esc(s.code)}</td>
+          <td class="stock-name">${esc(s.name)}</td>
+          <td>${s.price.toFixed(2)}</td>
+          <td class="${cls}">${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2)}%</td>
+          <td class="${cls}">${s.changeAmt >= 0 ? '+' : ''}${s.changeAmt.toFixed(2)}</td>
+          <td>${fmtAmt(s.turnover)}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>
+  </div></td>`;
+  return subRow;
+}
+
+function findSectorRow(tbody, name) {
+  return [...tbody.querySelectorAll('.sector-row')].find(r => r.dataset.sector === name) || null;
 }
 
 function renderTable() {
@@ -219,41 +280,14 @@ function renderTable() {
 
   // Re-expand previously expanded sector
   if (prevExpanded && currentGroups[prevExpanded]) {
-    const row = tbody.querySelector(`.sector-row[data-sector="${prevExpanded}"]`);
+    const row = findSectorRow(tbody, prevExpanded);
     if (row) {
-      expandedSector = prevExpanded;
-      const stocks = currentGroups[prevExpanded] || [];
-      stocks.sort((a, b) => b.changePct - a.changePct);
-      const subRow = document.createElement('tr');
-      subRow.className = 'stock-sub-row';
-      subRow.dataset.sector = prevExpanded;
-      const colspan = row.cells.length;
-      const fmtAmt = (v) => v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(2) + '万' : v.toFixed(2);
-      subRow.innerHTML = `<td colspan="${colspan}"><div class="stock-sub-inner">
-        <table class="stock-sub-table">
-          <thead><tr>
-            <th style="width:60px">代码</th>
-            <th style="width:100px">名称</th>
-            <th style="width:80px">现价</th>
-            <th style="width:80px">涨跌幅</th>
-            <th style="width:80px">涨跌额</th>
-            <th style="width:110px">成交额</th>
-          </tr></thead>
-          <tbody>${stocks.map(s => {
-            const cls = s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : '';
-            return `<tr>
-              <td class="stock-code">${esc(s.code)}</td>
-              <td class="stock-name">${esc(s.name)}</td>
-              <td>${s.price.toFixed(2)}</td>
-              <td class="${cls}">${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2)}%</td>
-              <td class="${cls}">${s.changeAmt >= 0 ? '+' : ''}${s.changeAmt.toFixed(2)}</td>
-              <td>${fmtAmt(s.turnover)}</td>
-            </tr>`;
-          }).join('')}</tbody>
-        </table>
-      </div></td>`;
-      row.after(subRow);
+      row.after(buildSubRow(prevExpanded, currentGroups[prevExpanded], row.cells.length));
+    } else {
+      expandedSector = null;
     }
+  } else {
+    expandedSector = null;
   }
 
   tbody.querySelectorAll('.sector-row').forEach(row => {
@@ -268,43 +302,12 @@ function renderTable() {
         return;
       }
       if (existing) {
-        const prevSector = existing.dataset.sector;
-        tbody.querySelector(`.sector-row[data-sector="${prevSector}"]`)?.classList.remove('expanded');
+        findSectorRow(tbody, existing.dataset.sector)?.classList.remove('expanded');
         existing.remove();
       }
       expandedSector = name;
       row.classList.add('expanded');
-      const stocks = currentGroups[name] || [];
-      stocks.sort((a, b) => b.changePct - a.changePct);
-      const subRow = document.createElement('tr');
-      subRow.className = 'stock-sub-row';
-      subRow.dataset.sector = name;
-      const colspan = row.cells.length;
-      const fmtAmt = (v) => v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(2) + '万' : v.toFixed(2);
-      subRow.innerHTML = `<td colspan="${colspan}"><div class="stock-sub-inner">
-        <table class="stock-sub-table">
-          <thead><tr>
-            <th style="width:60px">代码</th>
-            <th style="width:100px">名称</th>
-            <th style="width:80px">现价</th>
-            <th style="width:80px">涨跌幅</th>
-            <th style="width:80px">涨跌额</th>
-            <th style="width:110px">成交额</th>
-          </tr></thead>
-          <tbody>${stocks.map(s => {
-            const cls = s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : '';
-            return `<tr>
-              <td class="stock-code">${esc(s.code)}</td>
-              <td class="stock-name">${esc(s.name)}</td>
-              <td>${s.price.toFixed(2)}</td>
-              <td class="${cls}">${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2)}%</td>
-              <td class="${cls}">${s.changeAmt >= 0 ? '+' : ''}${s.changeAmt.toFixed(2)}</td>
-              <td>${fmtAmt(s.turnover)}</td>
-            </tr>`;
-          }).join('')}</tbody>
-        </table>
-      </div></td>`;
-      row.after(subRow);
+      row.after(buildSubRow(name, currentGroups[name] || [], row.cells.length));
     });
   });
 }

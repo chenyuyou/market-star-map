@@ -10,7 +10,6 @@ export class Interaction {
     this.isDragging = false;
     this.dragStartX = 0;
     this.dragStartY = 0;
-    this.hasMoved = false;
     this._hoverRaf = 0;
 
     this._bindEvents();
@@ -29,7 +28,6 @@ export class Interaction {
 
     this.canvas.addEventListener('mousedown', (e) => {
       this.isDragging = true;
-      this.hasMoved = false;
       this.dragStartX = e.clientX;
       this.dragStartY = e.clientY;
     });
@@ -38,7 +36,6 @@ export class Interaction {
       if (this.isDragging) {
         const dx = e.clientX - this.dragStartX;
         const dy = e.clientY - this.dragStartY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) this.hasMoved = true;
         this.dragStartX = e.clientX;
         this.dragStartY = e.clientY;
         this.viewport.pan(dx, dy);
@@ -58,17 +55,8 @@ export class Interaction {
       }
     });
 
-    window.addEventListener('mouseup', (e) => {
+    window.addEventListener('mouseup', () => {
       this.isDragging = false;
-    });
-
-    this.canvas.addEventListener('dblclick', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const world = this.viewport.screenToWorld(mx, my);
-      // Double-click opens stock page
-      if (this.onDblClick) this.onDblClick(world.x, world.y);
     });
   }
 }

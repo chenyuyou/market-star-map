@@ -30,34 +30,43 @@ function proxyGet(targetUrl, req, res) {
       'Accept': '*/*',
     },
   };
+  let responded = false;
+  const reply = (status, body) => {
+    if (responded || res.writableEnded) return;
+    responded = true;
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.end(body);
+  };
   const proxyReq = https.request(options, (proxyRes) => {
     let body = '';
     let totalLen = 0;
     proxyRes.on('data', chunk => {
+      if (responded) return;
       totalLen += chunk.length;
       if (totalLen > MAX_PROXY_BODY) {
         proxyRes.destroy();
-        res.writeHead(502, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Response too large' }));
+        proxyReq.destroy();
+        reply(502, JSON.stringify({ error: 'Response too large' }));
         return;
       }
       body += chunk;
     });
+    proxyRes.on('error', (err) => {
+      reply(502, JSON.stringify({ error: err.message }));
+    });
     proxyRes.on('end', () => {
+      if (responded) return;
       // Strip JSONP wrapper if present
       const match = body.match(/^\w+\(([\s\S]+)\);?\s*$/);
-      const json = match ? match[1] : body;
-      res.writeHead(200, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Access-Control-Allow-Origin': '*',
-      });
-      res.end(json);
+      reply(200, match ? match[1] : body);
     });
   });
   proxyReq.on('error', (err) => {
     console.error('Proxy error:', targetUrl, err.message);
-    res.writeHead(502, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: err.message }));
+    reply(502, JSON.stringify({ error: err.message }));
   });
   proxyReq.end();
 }
@@ -211,7 +220,7 @@ http.createServer((req, res) => {
   // Static files
   let filePath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '');
   filePath = path.resolve(__dirname, filePath);
-  if (!filePath.startsWith(__dirname)) {
+  if (filePath !== __dirname && !filePath.startsWith(__dirname + path.sep)) {
     res.writeHead(403); res.end('Forbidden'); return;
   }
   const ext = path.extname(filePath);
